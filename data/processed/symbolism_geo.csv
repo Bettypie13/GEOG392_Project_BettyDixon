@@ -1,0 +1,9 @@
+Symbol_ID,Site_ID,Site,Start_Year,End_Year,Evidence_Type,Goat_Type,Description,Ritual_Interpretation,Date_Precision,Source_ID,Date_Source_ID,Latitude,Longitude
+SYM01,CA04,Çatalhöyük,-6700,-6300,Horn deposit,Wild goat,At least 12 wild goat horn cores in a lentil storage bin,Possible symbolic protection or practical use,Approximate area chronology,SR01,DT01,37.66583,32.826987
+SYM02,CA04,Çatalhöyük,-6300,-5950,Structured deposit,Probable wild goat,Goat horn core deposited with selected animal remains beneath a hearth,Possible commemorative ceremony,Approximate area chronology,SR02,DT02,37.66583,32.826987
+SYM03,CA04,Çatalhöyük,-7400,-6000,Figurines,Goat,Modeled goat figurines with detailed anatomical features,Symbolic representation; religious function uncertain,Broad assemblage chronology,SR03,DT03,37.66583,32.826987
+SYM04,CA05,Köşk Höyük,-5200,-4800,Figurine and horn deposit,Goat,Clay goat figurine associated with a building containing stored goat horns,Possible votive object,Level I chronology,SR04,DT04,37.8475,34.612222
+SYM05,CA07,Güvercinkayası,-5200,-4750,Seal impression,Wild goat,Stylized wild goat head alongside a possible scorpion,Iconographic evidence; religious function uncertain,Broad site chronology,SR05,SR06,38.401389,34.196389
+SYM06,CA07,Güvercinkayası,-5200,-4750,Structured deposit,Domestic goat,Goat horn deposited beneath cattle horn and deer antler in a tower context,Possible foundation ritual,Broad site chronology,SR06,SR06,38.401389,34.196389
+SYM07,CA04,Çatalhöyük,-6300,-5950,Structured deposit,Goat,Goat horn core within subfloor bone deposit in Space 248,Possible foundation ritual,Approximate TP Area chronology,SR07,DT02,37.66583,32.826987
+SYM08,CA04,Çatalhöyük,-6000,-5500,Figurine,Goat,Polished goat head figurine fragment from West Mound,Iconographic evidence; religious function uncertain,Broad West Mound chronology,SR08,SR08,37.66583,32.826987
