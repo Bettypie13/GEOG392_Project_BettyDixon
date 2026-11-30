@@ -22,6 +22,33 @@ sites = pd.read_csv("data/processed/site_summary.csv")
 remains = pd.read_csv("data/processed/goat_remains_geo.csv")
 symbolism = pd.read_csv("data/processed/symbolism_geo.csv")
 
+# Calculate pooled relative goat abundance for each site
+valid_remains = remains.dropna(subset=["Four_Taxa_NISP"])
+
+site_abundance = valid_remains.groupby("Site_ID", as_index=False).agg({
+    "Capra_NISP": "sum",
+    "Four_Taxa_NISP": "sum"
+})
+
+site_abundance["Capra_Percent"] = (
+    site_abundance["Capra_NISP"] / site_abundance["Four_Taxa_NISP"] * 100
+)
+
+sites = sites.merge(
+    site_abundance[["Site_ID", "Capra_Percent"]],
+    on="Site_ID",
+    how="left"
+)
+
+# Assign marker sizes based on relative abundance
+def marker_radius(percent):
+    if pd.isna(percent) or percent < 2:
+        return 6
+    elif percent < 5:
+        return 9
+    else:
+        return 12
+    
 # Create the map without default tiles and with an automatic scale bar
 goat_map = folium.Map(location=[38, 33], zoom_start=7, tiles=None, control_scale=True)
 
@@ -66,19 +93,29 @@ for _, row in sites.iterrows():
     nisp_formatted = f"{int(row['Capra_NISP']):,}"
     start_bce = abs(int(row["Start_Year_remains"]))
     end_bce = abs(int(row["End_Year_remains"]))
+    
+    percent = row["Capra_Percent"]
+    radius = marker_radius(percent)
 
+    if pd.isna(percent):
+        marker_color = "#808080"
+        abundance_text = "Unavailable"
+    else:
+        marker_color = "#2E8B57"
+        abundance_text = f"{percent:.2f}%"
     remains_popup = (
         f"<b>{row['Site']}</b><br>"
         f"Capra specimens (NISP): {nisp_formatted}<br>"
+        f"Pooled relative abundance: {abundance_text}<br>"
         f"Evidence date range: {start_bce}–{end_bce} BCE"
     )
 
     folium.CircleMarker(
         location=[row["Latitude"], row["Longitude"]],
-        radius=6,
-        color="#2E8B57",
+        radius=radius,
+        color=marker_color,
         fill=True,
-        fill_color="#2E8B57",
+        fill_color=marker_color,
         fill_opacity=0.8,
         popup=folium.Popup(remains_popup, max_width=260),
         tooltip=row["Site"],
@@ -102,7 +139,7 @@ for _, row in sites.iterrows():
 
         folium.CircleMarker(
             location=[row["Latitude"], row["Longitude"]],
-            radius=10,
+            radius=marker_radius(row["Capra_Percent"]) + 3,
             color="#B8860B",
             fill=False,
             weight=3,
@@ -246,35 +283,36 @@ legend_html = """
         Central Anatolia and the Lakes Region, 8300–4700 BCE
     </div>
 
-    <table style="width: 100%; border-collapse: collapse; margin-bottom: 8px; font-size: 11.5px;">
-        <tr style="border-bottom: 1px solid #D8CFC0;">
-            <th style="text-align: left; padding-bottom: 3px;">Symbol</th>
-            <th style="text-align: left; padding-bottom: 3px;">Meaning</th>
-        </tr>
-        <tr>
-            <td style="padding: 4px 6px 2px 0; white-space: nowrap;">
-                <span style="display: inline-block; width: 10px; height: 10px; border-radius: 50%; background-color: #2E8B57; vertical-align: middle; margin-right: 4px;"></span>
-                Green circle
-            </td>
-            <td style="padding: 4px 0 2px 0;">Documented goat remains</td>
-        </tr>
-        <tr>
-            <td style="padding: 2px 6px 2px 0; white-space: nowrap;">
-                <span style="display: inline-block; width: 10px; height: 10px; border-radius: 50%; border: 2.5px solid #B8860B; box-sizing: border-box; vertical-align: middle; margin-right: 4px;"></span>
-                Gold ring
-            </td>
-            <td style="padding: 2px 0;">Documented goat symbolism</td>
-        </tr>
-        <tr>
-            <td style="padding: 2px 6px 2px 0; white-space: nowrap;">
-                <span style="display: inline-flex; align-items: center; justify-content: center; width: 12px; height: 12px; border-radius: 50%; border: 2px solid #B8860B; box-sizing: border-box; vertical-align: middle; margin-right: 3px;">
-                    <span style="width: 6px; height: 6px; border-radius: 50%; background-color: #2E8B57;"></span>
-                </span>
-                Combined markers
-            </td>
-            <td style="padding: 2px 0;">Both evidence types</td>
-        </tr>
-    </table>
+    <table style="width: 100%; font-size: 11.5px; margin-bottom: 8px;">
+    <tr>
+        <th>Symbol</th>
+        <th>Meaning</th>
+    </tr>
+    <tr>
+        <td><span style="display:inline-block; width:12px; height:12px; border-radius:50%; background:#2E8B57;"></span></td>
+        <td>Below 2%</td>
+    </tr>
+    <tr>
+        <td><span style="display:inline-block; width:18px; height:18px; border-radius:50%; background:#2E8B57;"></span></td>
+        <td>2% to below 5%</td>
+    </tr>
+    <tr>
+        <td><span style="display:inline-block; width:24px; height:24px; border-radius:50%; background:#2E8B57;"></span></td>
+        <td>5% or above</td>
+    </tr>
+    <tr>
+        <td><span style="display:inline-block; width:12px; height:12px; border-radius:50%; background:#808080;"></span></td>
+        <td>Relative abundance unavailable</td>
+    </tr>
+    <tr>
+        <td><span style="display:inline-block; width:18px; height:18px; border-radius:50%; border:2.5px solid #B8860B;"></span></td>
+        <td>Documented goat symbolism</td>
+    </tr>
+</table>
+<div style="font-size:11px; margin-bottom:8px;">
+    All-date circle sizes represent pooled Capra relative abundance.
+    Chronological layers use fixed-size markers.
+</div>
 
     <div style="font-size: 11px; color: #3D362D; margin-bottom: 6px;">
         <b>How to use:</b> Open the layer menu in the top-right corner to toggle all-date layers or compare 1,000-year chronological windows. Click any site marker for detailed records and source links.
