@@ -2,25 +2,66 @@ import os
 import pandas as pd
 import folium
 
+# Read Sources worksheet and map Source_ID -> URL
+sources = pd.read_excel("data/processed/Goat_Evidence.xlsx", sheet_name="Sources")
+source_urls = sources.set_index("Source_ID")["URL"].to_dict()
+
+
+def make_link(src_id):
+    if pd.isna(src_id) or str(src_id).strip() == "":
+        return "N/A"
+    key = str(src_id).strip()
+    url = source_urls.get(key)
+    if pd.notna(url) and str(url).strip() != "":
+        return f'<a href="{str(url).strip()}" target="_blank">{key}</a>'
+    return key
+
+
 # Read the processed CSV datasets
 sites = pd.read_csv("data/processed/site_summary.csv")
 remains = pd.read_csv("data/processed/goat_remains_geo.csv")
 symbolism = pd.read_csv("data/processed/symbolism_geo.csv")
 
-# Create the map without default tiles so it does not request blocked external tiles
-goat_map = folium.Map(location=[38, 33], zoom_start=7, tiles=None)
+# Create the map without default tiles and with an automatic scale bar
+goat_map = folium.Map(location=[38, 33], zoom_start=7, tiles=None, control_scale=True)
 
 # Add local Natural Earth vector boundaries
-folium.GeoJson("data/raw/ne_50m_admin_0_countries.geojson", name="Countries").add_to(goat_map)
+folium.GeoJson(
+    "data/raw/ne_50m_admin_0_countries.geojson",
+    name="Countries",
+    style_function=lambda x: {
+        "fillColor": "#E8DFC8",
+        "color": "#9C917D",
+        "weight": 0.8,
+        "fillOpacity": 1,
+    },
+).add_to(goat_map)
 
 # Add physical geography layers (lakes and rivers)
-folium.GeoJson("data/raw/ne_50m_lakes.geojson", name="Lakes").add_to(goat_map)
-folium.GeoJson("data/raw/ne_50m_rivers_lake_centerlines.geojson", name="Rivers").add_to(goat_map)
+folium.GeoJson(
+    "data/raw/ne_50m_lakes.geojson",
+    name="Lakes",
+    style_function=lambda x: {
+        "fillColor": "#7199AE",
+        "color": "#7199AE",
+        "weight": 1,
+        "fillOpacity": 1,
+    },
+).add_to(goat_map)
+
+folium.GeoJson(
+    "data/raw/ne_50m_rivers_lake_centerlines.geojson",
+    name="Rivers",
+    style_function=lambda x: {
+        "color": "#7199AE",
+        "weight": 1.2,
+    },
+).add_to(goat_map)
 
 # Toggleable feature group for all-date archaeological goat remains sites
 remains_layer = folium.FeatureGroup(name="Goat Remains").add_to(goat_map)
 
-# plot each site from site_summary.csv as a green circle marker
+# Plot each site from site_summary.csv as a green circle marker
 for _, row in sites.iterrows():
     nisp_formatted = f"{int(row['Capra_NISP']):,}"
     start_bce = abs(int(row["Start_Year_remains"]))
@@ -93,7 +134,12 @@ for label, win_start, win_end in time_windows:
             end_bce = abs(int(row["End_Year"]))
             nisp_val = f"{int(row['Capra_NISP']):,}"
             phase_label = row["Phase"] if "Phase" in group.columns and pd.notna(row["Phase"]) else "Record"
-            lines.append(f"- {phase_label}: {start_bce}–{end_bce} BCE | NISP: {nisp_val}")
+            count_link = make_link(row.get("Count_Source"))
+            date_link = make_link(row.get("Date_Source"))
+            lines.append(
+                f"- {phase_label}: {start_bce}–{end_bce} BCE | NISP: {nisp_val} "
+                f"(Count: {count_link} | Date: {date_link})"
+            )
 
         records_html = "<br>".join(lines)
         popup_html = (
@@ -127,9 +173,14 @@ for label, win_start, win_end in time_windows:
         for _, row in group.iterrows():
             start_bce = abs(int(row["Start_Year"]))
             end_bce = abs(int(row["End_Year"]))
+            desc = row["Description"] if "Description" in group.columns and pd.notna(row["Description"]) else "No description"
+            sym_link = make_link(row.get("Source_ID"))
+            date_link = make_link(row.get("Date_Source_ID"))
             lines.append(
-                f"- {row['Symbol_ID']} ({row['Evidence_Type']}): "
-                f"{start_bce}–{end_bce} BCE | Source: {row['Source_ID']}"
+                f"- <b>{row['Symbol_ID']}</b> | {row['Evidence_Type']} | "
+                f"{start_bce}–{end_bce} BCE | Source: {sym_link} "
+                f"(Date: {date_link})<br>"
+                f"&nbsp;&nbsp;<i>{desc}</i>"
             )
 
         records_html = "<br>".join(lines)
@@ -143,15 +194,98 @@ for label, win_start, win_end in time_windows:
         folium.CircleMarker(
             location=[first["Latitude"], first["Longitude"]],
             radius=9,
-            color="#DAA520",
+            color="#B8860B",
             fill=False,
             weight=2.5,
-            popup=folium.Popup(popup_html, max_width=340),
+            popup=folium.Popup(popup_html, max_width=380),
             tooltip=first["Site"],
         ).add_to(sym_fg)
 
 # Add layer toggle control
 folium.LayerControl().add_to(goat_map)
+
+# Add HTML title, legend, instructions, and attribution panel
+scale_style_html = """
+<style>
+.leaflet-bottom.leaflet-left .leaflet-control-scale {
+    position: fixed !important;
+    bottom: 72px !important;
+    left: 334px !important;
+    margin: 0 !important;
+    z-index: 9999 !important;
+    background-color: rgba(252, 249, 242, 0.95);
+    border: 1px solid #9C917D;
+    border-radius: 6px;
+    padding: 6px 8px;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+}
+</style>
+"""
+goat_map.get_root().html.add_child(folium.Element(scale_style_html))
+legend_html = """
+<div style="
+    position: fixed;
+    bottom: 72px;
+    left: 12px;
+    width: 310px;
+    z-index: 9999;
+    background-color: rgba(252, 249, 242, 0.95);
+    border: 1px solid #9C917D;
+    border-radius: 6px;
+    padding: 12px 14px;
+    font-family: Georgia, serif;
+    font-size: 12px;
+    color: #2B2620;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+    line-height: 1.4;
+">
+    <div style="font-size: 14px; font-weight: bold; margin-bottom: 2px;">
+        Did the Religious Goat Follow the Earthly Goat?
+    </div>
+    <div style="font-size: 11.5px; font-style: italic; color: #5A5144; margin-bottom: 8px;">
+        Central Anatolia and the Lakes Region, 8300–4700 BCE
+    </div>
+
+    <table style="width: 100%; border-collapse: collapse; margin-bottom: 8px; font-size: 11.5px;">
+        <tr style="border-bottom: 1px solid #D8CFC0;">
+            <th style="text-align: left; padding-bottom: 3px;">Symbol</th>
+            <th style="text-align: left; padding-bottom: 3px;">Meaning</th>
+        </tr>
+        <tr>
+            <td style="padding: 4px 6px 2px 0; white-space: nowrap;">
+                <span style="display: inline-block; width: 10px; height: 10px; border-radius: 50%; background-color: #2E8B57; vertical-align: middle; margin-right: 4px;"></span>
+                Green circle
+            </td>
+            <td style="padding: 4px 0 2px 0;">Documented goat remains</td>
+        </tr>
+        <tr>
+            <td style="padding: 2px 6px 2px 0; white-space: nowrap;">
+                <span style="display: inline-block; width: 10px; height: 10px; border-radius: 50%; border: 2.5px solid #B8860B; box-sizing: border-box; vertical-align: middle; margin-right: 4px;"></span>
+                Gold ring
+            </td>
+            <td style="padding: 2px 0;">Documented goat symbolism</td>
+        </tr>
+        <tr>
+            <td style="padding: 2px 6px 2px 0; white-space: nowrap;">
+                <span style="display: inline-flex; align-items: center; justify-content: center; width: 12px; height: 12px; border-radius: 50%; border: 2px solid #B8860B; box-sizing: border-box; vertical-align: middle; margin-right: 3px;">
+                    <span style="width: 6px; height: 6px; border-radius: 50%; background-color: #2E8B57;"></span>
+                </span>
+                Combined markers
+            </td>
+            <td style="padding: 2px 0;">Both evidence types</td>
+        </tr>
+    </table>
+
+    <div style="font-size: 11px; color: #3D362D; margin-bottom: 6px;">
+        <b>How to use:</b> Open the layer menu in the top-right corner to toggle all-date layers or compare 1,000-year chronological windows. Click any site marker for detailed records and source links.
+    </div>
+
+    <div style="font-size: 10.5px; color: #6B6153; border-top: 1px solid #D8CFC0; padding-top: 5px;">
+        Basemap data: Natural Earth (1:50m). Note: Boundaries, lakes, and rivers represent modern geographic context.
+    </div>
+</div>
+"""
+goat_map.get_root().html.add_child(folium.Element(legend_html))
 
 # Ensure outputs directory exists and save the map as the very last step
 os.makedirs("outputs", exist_ok=True)

@@ -74,3 +74,47 @@ print(temporal_pairs["Date_Relationship"].value_counts())
 
 # Export temporal comparisons to CSV with UTF-8 BOM and no row index
 temporal_pairs.to_csv("data/processed/temporal_comparison.csv", index=False, encoding="utf-8-sig")
+
+
+# Load the temporal comparison results
+temporal_df = pd.read_csv("data/processed/temporal_comparison.csv")
+
+# Create a site-level summary table counting Date_Relationship per Site_ID
+site_temporal_summary = pd.crosstab(
+    index=temporal_df["Site_ID"],
+    columns=temporal_df["Date_Relationship"]
+)
+
+# Verify that all comparisons are accounted for
+total_comparisons = site_temporal_summary.to_numpy().sum()
+print(f"Total temporal comparisons: {total_comparisons}")
+assert total_comparisons == len(temporal_df), "Crosstab count does not match input rows"
+assert total_comparisons == 29, f"Expected 29 comparisons, got {total_comparisons}"
+
+print("\nSite-level temporal summary:")
+print(site_temporal_summary)
+
+# Save to CSV (keeping Site_ID as the index column)
+site_temporal_summary.to_csv("data/processed/site_temporal_summary.csv")
+print("\nSaved to data/processed/site_temporal_summary.csv")
+
+
+# Calculate Capra relative abundance (% of four-taxa assemblage)
+remains_df["Capra_Percent"] = (
+    remains_df["Capra_NISP"] / remains_df["Four_Taxa_NISP"] * 100
+).round(2)
+
+# Verify record counts and missing values
+total_records = len(remains_df)
+calculated_count = remains_df["Capra_Percent"].notna().sum()
+missing_count = remains_df["Capra_Percent"].isna().sum()
+
+print(f"\nTotal records: {total_records}")
+print(f"Calculated percentages: {calculated_count}")
+print(f"Missing percentages: {missing_count}")
+print("\nRelative abundance results:")
+print(remains_df[["Site", "Capra_NISP", "Four_Taxa_NISP", "Capra_Percent"]])
+
+# Export to CSV
+remains_df.to_csv("data/processed/relative_abundance.csv", index=False, encoding="utf-8-sig")
+print("\nSaved to data/processed/relative_abundance.csv")
